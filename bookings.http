@@ -1,0 +1,104 @@
+@host = http://localhost:3000/v1
+
+### อ่านรายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10) ต้องได้รหัส 200
+GET {{host}}/bookings
+
+### อ่านหน้า 2 หน้าละ 4 รายการ ต้องได้รหัส 200 และ meta.totalPages = 3
+GET {{host}}/bookings?page=2&limit=4
+
+### กรองตาม room ต้องได้รหัส 200 และ meta.total = 3
+GET {{host}}/bookings?room=R301
+
+### กรองตาม date ต้องได้รหัส 200 และ meta.total = 3
+GET {{host}}/bookings?date=2026-12-14
+
+### กรองทั้ง room และ date พร้อมกัน ต้องได้รหัส 200 และ meta.total = 2
+GET {{host}}/bookings?room=R301&date=2026-12-14
+
+### ค้นหาจากชื่อผู้จอง ไม่แยกตัวพิมพ์ใหญ่เล็ก ต้องได้รหัส 200 และได้รหัส 1, 4
+GET {{host}}/bookings/search?q=SOMCHAI
+
+### อ่านการจองรหัส 3 ต้องได้รหัส 200
+GET {{host}}/bookings/3
+
+### สร้างการจองใหม่ ต้องได้รหัส 201 และได้รหัสใหม่ 11
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R402",
+  "bookedBy": "Nattaya Boonmee",
+  "date": "2026-12-21",
+  "startHour": 10,
+  "hours": 2
+}
+
+### แก้จำนวนชั่วโมงของการจองรหัส 11 ต้องได้รหัส 200
+PATCH {{host}}/bookings/11
+Content-Type: application/json
+
+{ "hours": 3 }
+
+### ลบการจองรหัส 11 ต้องได้รหัส 204 และไม่มีส่วนเนื้อหา
+DELETE {{host}}/bookings/11
+
+### [ข้อมูลผิด] date ไม่ตรงรูปแบบ YYYY-MM-DD ต้องได้รหัส 400
+GET {{host}}/bookings?date=14-12-2026
+
+### [ข้อมูลผิด] date ตรงรูปแบบแต่ไม่มีอยู่จริง ต้องได้รหัส 400
+GET {{host}}/bookings?date=2026-02-30
+
+### [ข้อมูลผิด] room ไม่อยู่ในรายการที่กำหนด ต้องได้รหัส 400
+GET {{host}}/bookings?room=R999
+
+### [ข้อมูลผิด] page = 0 ต้องได้รหัส 400
+GET {{host}}/bookings?page=0
+
+### [ข้อมูลผิด] limit เกินเพดาน 50 ต้องได้รหัส 400
+GET {{host}}/bookings?limit=100
+
+### [ข้อมูลผิด] ไม่ระบุคำค้น q ต้องได้รหัส 400
+GET {{host}}/bookings/search
+
+### [ข้อมูลผิด] รหัสไม่ใช่ตัวเลข ต้องได้รหัส 400
+GET {{host}}/bookings/abc
+
+### [ข้อมูลผิด] startHour อยู่นอกช่วง 8 ถึง 18 ต้องได้รหัส 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "bookedBy": "Somchai Jaidee",
+  "date": "2026-12-21",
+  "startHour": 20,
+  "hours": 2
+}
+
+### [ข้อมูลผิด] สร้างการจองโดยส่งข้อมูลไม่ครบและรูปแบบวันที่ผิด ต้องได้รหัส 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "date": "2026/12/21",
+  "hours": 5
+}
+
+### [ข้อมูลผิด] แก้ startHour ต่ำกว่า 8 ต้องได้รหัส 400
+PATCH {{host}}/bookings/3
+Content-Type: application/json
+
+{ "startHour": 7 }
+
+### [ข้อมูลผิด] ส่ง id มาใน Body ต้องได้รหัส 400
+PATCH {{host}}/bookings/3
+Content-Type: application/json
+
+{ "id": 99, "hours": 2 }
+
+### กรณีไม่พบรายการ ต้องได้รหัส 404
+GET {{host}}/bookings/99
+
+### ลบรายการที่ไม่มีอยู่ ต้องได้รหัส 404
+DELETE {{host}}/bookings/99
