@@ -1,27 +1,25 @@
 import {
-  BadRequestException,
-  Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Patch,
   Post,
+  Patch,
+  Delete,
+  Param,
   Query,
+  Body,
+  ParseIntPipe,
+  HttpCode,
 } from '@nestjs/common';
 import { EquipmentsService } from './equipments.service.js';
-import { CreateEquipmentDto } from './dto/create-equipment.dto.js';
-import { UpdateEquipmentDto } from './dto/update-equipment.dto.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import {
-  assertCreateEquipmentInput,
-  assertEquipmentStatus,
-  assertEquipmentType,
-  assertUpdateEquipmentInput,
-} from './equipments.validation.js';
-
-const MAX_LIMIT = 50;
+  CreateEquipmentSchema,
+  UpdateEquipmentSchema,
+  QueryEquipmentsSchema,
+  type CreateEquipmentDto,
+  type UpdateEquipmentDto,
+  type QueryEquipmentsDto,
+} from './schemas/equipment.schema.js';
 
 @Controller({ path: 'equipments', version: '1' })
 export class EquipmentsController {
@@ -29,42 +27,15 @@ export class EquipmentsController {
 
   @Get()
   findAll(
-    @Query('type') type?: string,
-    @Query('status') status?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
+    @Query(new ZodValidationPipe(QueryEquipmentsSchema))
+    query: QueryEquipmentsDto,
   ) {
-    if (type !== undefined) {
-      assertEquipmentType(type);
-    }
-    if (status !== undefined) {
-      assertEquipmentStatus(status);
-    }
-
-    const pageNumber = Number(page);
-    const limitNumber = Number(limit);
-
-    if (!Number.isInteger(pageNumber) || pageNumber < 1) {
-      throw new BadRequestException('page ต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป');
-    }
-    if (!Number.isInteger(limitNumber) || limitNumber < 1 || limitNumber > MAX_LIMIT) {
-      throw new BadRequestException(`limit ต้องเป็นจำนวนเต็มระหว่าง 1 ถึง ${MAX_LIMIT}`);
-    }
-
     return this.equipmentsService.findAll(
-      type as 'camera' | 'laptop' | 'sensor' | 'projector' | undefined,
-      status as 'available' | 'borrowed' | 'repair' | undefined,
-      pageNumber,
-      limitNumber,
+      query.type,
+      query.status,
+      query.page,
+      query.limit,
     );
-  }
-
-  @Get('search')
-  search(@Query('q') q?: string) {
-    if (!q || q.trim() === '') {
-      throw new BadRequestException('ต้องระบุคำค้น q ใน Query String');
-    }
-    return { data: this.equipmentsService.search(q) };
   }
 
   @Get(':id')
@@ -73,28 +44,20 @@ export class EquipmentsController {
   }
 
   @Post()
-  create(@Body() dto: CreateEquipmentDto) {
-    assertCreateEquipmentInput(dto as unknown as Record<string, unknown>);
-    return this.equipmentsService.create({
-      name: dto.name.trim(),
-      type: dto.type,
-      status: dto.status,
-      pricePerDay: dto.pricePerDay,
-      year: dto.year,
-    });
+  create(
+    @Body(new ZodValidationPipe(CreateEquipmentSchema))
+    dto: CreateEquipmentDto,
+  ) {
+    return this.equipmentsService.create(dto as never);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEquipmentDto) {
-    assertUpdateEquipmentInput(dto as unknown as Record<string, unknown>);
-    const changes: Partial<CreateEquipmentDto> = {
-      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-      ...(dto.type !== undefined ? { type: dto.type } : {}),
-      ...(dto.status !== undefined ? { status: dto.status } : {}),
-      ...(dto.pricePerDay !== undefined ? { pricePerDay: dto.pricePerDay } : {}),
-      ...(dto.year !== undefined ? { year: dto.year } : {}),
-    };
-    return this.equipmentsService.update(id, changes);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(UpdateEquipmentSchema))
+    dto: UpdateEquipmentDto,
+  ) {
+    return this.equipmentsService.update(id, dto as never);
   }
 
   @Delete(':id')

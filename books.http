@@ -1,52 +1,61 @@
 @host = http://localhost:3000/v1
 
-### อ่านรายการหน้าแรก หน้าละ 3 รายการ ต้องได้รหัส 200
+### 1. ดึงรายการแบบแบ่งหน้า (คาดหวัง 200)
 GET {{host}}/books?page=1&limit=3
 
-### กรองตามหมวด programming ต้องได้รหัส 200 และ meta.total = 3
-GET {{host}}/books?category=programming
+### 2. page ผิดขอบเขต (คาดหวัง 400 + errors.field = page)
+GET {{host}}/books?page=0
 
-### ค้นหาจากคำสำคัญ ต้องได้รหัส 200
-GET {{host}}/books/search?q=ฐานข้อมูล
+### 3. limit เกินขอบเขต (คาดหวัง 400 + errors.field = limit)
+GET {{host}}/books?limit=100
 
-### อ่านหนังสือเล่มที่ 3 ต้องได้รหัส 200
-GET {{host}}/books/3
+### 4. category ไม่ถูกต้อง (คาดหวัง 400 + errors.field = category)
+GET {{host}}/books?category=unknown
 
-### สร้างรายการใหม่ ต้องได้รหัส 201 และได้รหัสใหม่ 11
+### 5. ค้นหา q ว่างหลัง trim (คาดหวัง 400)
+GET {{host}}/books/search?q=
+
+### 6. สร้างหนังสือแบบไม่ส่ง title และ price ติดลบ (คาดหวัง 400)
 POST {{host}}/books
 Content-Type: application/json
 
 {
-  "title": "วิศวกรรมซอฟต์แวร์",
-  "author": "สิรินทร์ ใจงาม",
+  "author": "ผู้ทดสอบ",
   "category": "programming",
-  "price": 440,
+  "price": -50,
   "year": 2567
 }
 
-### แก้ราคาหนังสือเล่มที่ 3 ต้องได้รหัส 200
+### 7. กัน Mass Assignment ตอน POST (คาดหวัง 201 และ id ถูกตัดทิ้ง)
+POST {{host}}/books
+Content-Type: application/json
+
+{
+  "id": 1,
+  "title": "หนังสือทดสอบ",
+  "author": "ผู้ทดสอบ",
+  "category": "programming",
+  "price": 300,
+  "year": 2567,
+  "isVerified": true
+}
+
+### 8. PATCH ด้วย Body ว่าง (คาดหวัง 400)
 PATCH {{host}}/books/3
 Content-Type: application/json
 
-{ "price": 350 }
+{}
 
-### ลบหนังสือเล่มที่ 11 ต้องได้รหัส 204 และไม่มีส่วนเนื้อหา
-DELETE {{host}}/books/11
+### 9. PATCH ด้วยฟิลด์ส่วนเกินอย่างเดียว (คาดหวัง 400 มี 2 errors)
+PATCH {{host}}/books/3
+Content-Type: application/json
 
-### [ข้อมูลผิด] page = 0 ต้องได้รหัส 400
-GET {{host}}/books?page=0
+{
+  "id": 99
+}
 
-### [ข้อมูลผิด] limit เกินเพดาน 50 ต้องได้รหัส 400
-GET {{host}}/books?limit=100
-
-### [ข้อมูลผิด] ไม่ระบุคำค้น q ต้องได้รหัส 400
-GET {{host}}/books/search
-
-### [ข้อมูลผิด] รหัสไม่ใช่ตัวเลข ต้องได้รหัส 400
+### 10. Param ไม่ใช่ตัวเลข (คาดหวัง 400 จาก ParseIntPipe)
 GET {{host}}/books/abc
 
-### กรณีไม่พบรายการ ต้องได้รหัส 404
+### 11. ไม่พบข้อมูล (คาดหวัง 404)
 GET {{host}}/books/99
-
-### ไม่ระบุเวอร์ชัน ต้องได้รหัส 404
-GET http://localhost:3000/books/3

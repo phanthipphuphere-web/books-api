@@ -1,90 +1,76 @@
 @host = http://localhost:3000/v1
 
-### อ่านรายการทั้งหมด (ค่าเริ่มต้น page=1, limit=10) ต้องได้รหัส 200
-GET {{host}}/equipments
+### 1. ดึงรายการปกติ (200)
+GET {{host}}/equipments?page=1&limit=5
 
-### อ่านหน้า 2 หน้าละ 4 รายการ ต้องได้รหัส 200 และ meta.totalPages = 3
-GET {{host}}/equipments?page=2&limit=4
+### 2. Query ผิด: page = 0 (400)
+GET {{host}}/equipments?page=0
 
-### กรองตาม type ต้องได้รหัส 200 และ meta.total = 3
-GET {{host}}/equipments?type=laptop
+### 3. Query ผิด: limit เกิน 50 (400)
+GET {{host}}/equipments?limit=100
 
-### กรองตาม status ต้องได้รหัส 200 และ meta.total = 5
-GET {{host}}/equipments?status=available
-
-### กรองทั้ง type และ status พร้อมกัน ต้องได้รหัส 200 และ meta.total = 2
-GET {{host}}/equipments?type=sensor&status=available
-
-### ค้นหาจากชื่อ ไม่แยกตัวพิมพ์ใหญ่เล็ก ต้องได้รหัส 200 และได้รหัส 9, 10
-GET {{host}}/equipments/search?q=PROJECTOR
-
-### อ่านอุปกรณ์รหัส 3 ต้องได้รหัส 200
-GET {{host}}/equipments/3
-
-### สร้างรายการใหม่ ต้องได้รหัส 201 และได้รหัสใหม่ 11
+### 4. สร้างปกติ (201)
 POST {{host}}/equipments
 Content-Type: application/json
 
 {
-  "name": "GoPro HERO12",
-  "type": "camera",
+  "name": "Sony A7 IV",
+  "category": "camera",
   "status": "available",
-  "pricePerDay": 350,
+  "pricePerDay": 500,
   "year": 2567
 }
 
-### แก้สถานะอุปกรณ์รหัส 11 ต้องได้รหัส 200
-PATCH {{host}}/equipments/11
-Content-Type: application/json
-
-{ "status": "borrowed" }
-
-### ลบอุปกรณ์รหัส 11 ต้องได้รหัส 204 และไม่มีส่วนเนื้อหา
-DELETE {{host}}/equipments/11
-
-### [ข้อมูลผิด] type ไม่อยู่ในรายการที่กำหนด ต้องได้รหัส 400
-GET {{host}}/equipments?type=phone
-
-### [ข้อมูลผิด] status ไม่อยู่ในรายการที่กำหนด ต้องได้รหัส 400
-GET {{host}}/equipments?status=lost
-
-### [ข้อมูลผิด] page = 0 ต้องได้รหัส 400
-GET {{host}}/equipments?page=0
-
-### [ข้อมูลผิด] limit เกินเพดาน 50 ต้องได้รหัส 400
-GET {{host}}/equipments?limit=100
-
-### [ข้อมูลผิด] ไม่ระบุคำค้น q ต้องได้รหัส 400
-GET {{host}}/equipments/search
-
-### [ข้อมูลผิด] รหัสไม่ใช่ตัวเลข ต้องได้รหัส 400
-GET {{host}}/equipments/abc
-
-### [ข้อมูลผิด] สร้างรายการโดยส่งข้อมูลไม่ครบและค่าเกินขอบเขต ต้องได้รหัส 400
+### 5. ผิดกฎข้ามฟิลด์: status = repair แต่ pricePerDay != 0 (400)
 POST {{host}}/equipments
 Content-Type: application/json
 
 {
-  "name": "",
-  "type": "phone",
-  "pricePerDay": 9000,
-  "year": 2570
+  "name": "Projector Epson",
+  "category": "projector",
+  "status": "repair",
+  "pricePerDay": 300,
+  "year": 2566
 }
 
-### [ข้อมูลผิด] แก้ pricePerDay เป็นทศนิยม ต้องได้รหัส 400
-PATCH {{host}}/equipments/3
+### 6. ผิดขอบเขต: year น้อยกว่า 2550 (400)
+POST {{host}}/equipments
 Content-Type: application/json
 
-{ "pricePerDay": 99.5 }
+{
+  "name": "Old Router",
+  "category": "network",
+  "status": "available",
+  "pricePerDay": 100,
+  "year": 2540
+}
 
-### [ข้อมูลผิด] ส่ง id มาใน Body ต้องได้รหัส 400
-PATCH {{host}}/equipments/3
+### 7. กัน Mass Assignment: ส่ง id มาด้วย (201 และ id ถูกตัดทิ้ง)
+POST {{host}}/equipments
 Content-Type: application/json
 
-{ "id": 99, "status": "repair" }
+{
+  "id": 1,
+  "name": "Mic Rode",
+  "category": "audio",
+  "status": "available",
+  "pricePerDay": 200,
+  "year": 2568
+}
 
-### กรณีไม่พบรายการ ต้องได้รหัส 404
-GET {{host}}/equipments/99
+### 8. PATCH ว่าง {} (400)
+PATCH {{host}}/equipments/1
+Content-Type: application/json
 
-### ลบรายการที่ไม่มีอยู่ ต้องได้รหัส 404
-DELETE {{host}}/equipments/99
+{}
+
+### 9. PATCH ส่งคีย์แปลกปลอม (400)
+PATCH {{host}}/equipments/1
+Content-Type: application/json
+
+{
+  "id": 99
+}
+
+### 10. Param ไม่ใช่ตัวเลข (400 จาก ParseIntPipe)
+GET {{host}}/equipments/abc

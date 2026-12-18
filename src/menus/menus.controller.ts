@@ -1,13 +1,25 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, HttpCode,
-  Param, ParseIntPipe, Patch, Post, Query,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Query,
+  Body,
+  ParseIntPipe,
+  HttpCode,
 } from '@nestjs/common';
-import { parsePagination } from '../common/pagination.js';
-import { validateCreate, validateUpdate } from '../common/validate-body.js';
-import { CreateMenuDto } from './dto/create-menu.dto.js';
-import { UpdateMenuDto } from './dto/update-menu.dto.js';
 import { MenusService } from './menus.service.js';
-import { menuRules } from './menus.validation.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import {
+  CreateMenuSchema,
+  UpdateMenuSchema,
+  QueryMenusSchema,
+  type CreateMenuDto,
+  type UpdateMenuDto,
+  type QueryMenusDto,
+} from './schemas/menu.schema.js';
 
 @Controller({ path: 'menus', version: '1' })
 export class MenusController {
@@ -15,28 +27,14 @@ export class MenusController {
 
   @Get()
   findAll(
-    @Query('shop') shop?: string,
-    @Query('maxPrice') maxPrice?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '10',
+    @Query(new ZodValidationPipe(QueryMenusSchema)) query: QueryMenusDto,
   ) {
-    let maxPriceNumber: number | undefined;
-    if (maxPrice !== undefined) {
-      maxPriceNumber = Number(maxPrice);
-      if (maxPrice.trim() === '' || !Number.isInteger(maxPriceNumber) || maxPriceNumber < 0) {
-        throw new BadRequestException('maxPrice ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');
-      }
-    }
-    const p = parsePagination(page, limit);
-    return this.menusService.findAll(shop, maxPriceNumber, p.page, p.limit);
-  }
-
-  @Get('search')
-  search(@Query('q') q?: string) {
-    if (!q || q.trim() === '') {
-      throw new BadRequestException('ต้องระบุคำค้น q ใน Query String');
-    }
-    return { data: this.menusService.search(q) };
+    return this.menusService.findAll(
+      query.category,
+      query.maxPrice,
+      query.page,
+      query.limit,
+    );
   }
 
   @Get(':id')
@@ -45,15 +43,16 @@ export class MenusController {
   }
 
   @Post()
-  create(@Body() dto: CreateMenuDto) {
-    validateCreate(dto, menuRules);
-    return this.menusService.create(dto);
+  create(@Body(new ZodValidationPipe(CreateMenuSchema)) dto: CreateMenuDto) {
+    return this.menusService.create(dto as never);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateMenuDto) {
-    validateUpdate(dto, menuRules);
-    return this.menusService.update(id, dto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(UpdateMenuSchema)) dto: UpdateMenuDto,
+  ) {
+    return this.menusService.update(id, dto as never);
   }
 
   @Delete(':id')
